@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Секретный Рецепт</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+  <div class="container">
+    <h1> Секретный Рецепт</h1>
+    <p>Зашифруй ингредиенты с помощью bcrypt</p>
+
+    <textarea id="ingredients" placeholder="сыр&#10;помидоры&#10;базилик"></textarea>
+    <small>Каждый ингредиент на новой строке</small>
+
+    <button onclick="hashRecipe()">Зашифровать</button>
+
+    <div id="result" class="result hidden">
+      <strong>Секретный код:</strong>
+      <div id="hashOutput" class="hash-output"></div>
+    </div>
+
+    <hr>
+
+    <h2>Проверить рецепт</h2>
+    <input type="text" id="verifyHash" placeholder="Вставь хеш сюда">
+    <button onclick="verifyRecipe()">Проверить</button>
+
+    <div id="verifyResult" class="result hidden"></div>
+  </div>
+
+  <script>
+    async function hashRecipe() {
+      const raw = document.getElementById('ingredients').value.trim();
+      if (!raw) return;
+
+      const ingredients = raw.split('\n').map(s => s.trim()).filter(Boolean);
+
+      try {
+        const res = await fetch('/secret-recipe', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ ingredients })
+        });
+        const data = await res.json();
+
+        if (!res.ok) {
+          document.getElementById('hashOutput').textContent = data.error;
+        } else {
+          document.getElementById('hashOutput').textContent = data.secretCode;
+          document.getElementById('verifyHash').value = data.secretCode;
+        }
+        document.getElementById('result').classList.remove('hidden');
+      } catch (e) {
+        alert('Сервер не отвечает. Запусти node server.js');
+      }
+    }
+
+    async function verifyRecipe() {
+      const raw = document.getElementById('ingredients').value.trim();
+      const hash = document.getElementById('verifyHash').value.trim();
+      if (!raw || !hash) return;
+
+      const ingredients = raw.split('\n').map(s => s.trim()).filter(Boolean);
+
+      try {
+        const res = await fetch('/verify-recipe', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ ingredients, hash })
+        });
+        const data = await res.json();
+
+        const el = document.getElementById('verifyResult');
+        el.classList.remove('hidden', 'match', 'no-match');
+
+        if (data.match) {
+          el.textContent = '✓ Рецепт совпадает!';
+          el.classList.add('match');
+        } else {
+          el.textContent = '✗ Рецепт не совпадает';
+          el.classList.add('no-match');
+        }
+      } catch (e) {
+        alert('Сервер не отвечает');
+      }
+    }
+  </script>
+
+</body>
+</html>
